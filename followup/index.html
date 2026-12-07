@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COMP/ELEC 576 Follow-up Experiments</title>
+<style>
+body{max-width:810px;margin:2.5rem auto;padding:0 1.2rem;color:#172b39;font:16px/1.55 "Segoe UI",sans-serif}
+h1,h2{color:#155955;line-height:1.2}a{color:#155955}table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid #c9dbdb;padding:.55rem}
+figure{margin:1.2rem 0}img{width:100%;height:auto}figcaption{font-size:.9rem}
+</style>
+</head>
+<body>
+<h1>Follow-up experiments on training length and label budgets</h1>
+<p>COMP/ELEC 576 · Rice University · Fall 2026</p>
+<p>The main results used eight epochs and one stratified split. We added 48 CNN fits to check training length, label budgets at matched planned steps, and split sensitivity. A separate reference fit reproduced the poster’s unaugmented ResNet-18 run for failure analysis. All changes below are percentage points of macro-F1 averaged over eight synthetic corruption conditions.</p>
+<h2>Training length at 20% labels</h2>
+<table><thead><tr><th>Comparison to geometry</th><th>8 epochs</th><th>30 epochs</th><th>30-epoch paired differences</th></tr></thead>
+<tbody><tr><td>MobileNetV3-Small + CutMix</td><td>&minus;19.00</td><td>&minus;10.34</td><td>&minus;15.55, &minus;3.74, &minus;11.71</td></tr>
+<tr><td>ResNet-18 + MixUp</td><td>+2.33</td><td>+1.68</td><td>&minus;3.88, +8.51, +0.42</td></tr></tbody></table>
+<p>The MobileNet CutMix gap narrowed by 8.66 points when both treatments received longer training. Geometry also improved. CutMix still trailed in each 30-epoch pair under the tested policy and optimization settings. The ResNet MixUp differences varied across seeds at both lengths.</p>
+<figure><img src="learning_curves.svg" alt="Training loss and clean validation macro-F1 over 30 epochs"><figcaption>Mean and sample standard deviation across three seeds. The vertical marker indicates the original eight-epoch limit. Checkpoints use the highest clean validation macro-F1, then lower validation loss for ties.</figcaption></figure>
+<h2>Label-budget comparison at 216 planned steps</h2>
+<table><thead><tr><th>ResNet-18 policy</th><th>100% minus 20%, eight epochs</th><th>100% minus 20%, matched planned steps</th></tr></thead>
+<tbody><tr><td>Geometry</td><td>+1.06</td><td>+5.32</td></tr><tr><td>Geometry + MixUp</td><td>+8.38</td><td>+3.83</td></tr></tbody></table>
+<p>Both groups use batch size 48, validate every 27 steps, and select checkpoints using the same rule. The smaller training pool cycles through its 252 images more often. Mixed-precision overflow left 214 or 215 successful optimizer updates per fit, as recorded in the logs. The difference between protocols depends on the policy, so the original fixed-epoch results alone do not isolate the benefit of extra labels.</p>
+<h2>Sensitivity to the held-out split</h2>
+<table><thead><tr><th>Comparison to geometry</th><th>Split 576</th><th>Split 577</th><th>Split 578</th></tr></thead>
+<tbody><tr><td>MobileNetV3-Small + CutMix</td><td>&minus;19.00</td><td>&minus;3.24</td><td>&minus;29.37</td></tr>
+<tr><td>ResNet-18 + MixUp</td><td>+2.33</td><td>&minus;5.31</td><td>&minus;1.81</td></tr></tbody></table>
+<p>Each cell averages three seeds at 20% labels and eight epochs. The MixUp gain on the original split did not reproduce on the two added splits. The MobileNet CutMix mean stayed below its geometry counterpart on each split, with one positive individual contrast on split 577. Holdouts can overlap and all come from the same dataset.</p>
+<h2>Same-target failure analysis</h2>
+<p>All 2,430 class predictions from the exported 20%, seed-11 unaugmented ResNet-18 reference fit matched that original configuration. Select the first clean-correct sample that becomes wrong under severe noise for each true class. Both maps below target the true class at the final ResNet block. Each map is normalized independently, so color intensities cannot quantify absolute changes between crops.</p>
+<figure><img src="07_gradcam_same_target.svg" alt="Clean and noisy crop overlays with both heatmaps targeting the true class"><figcaption>First three eligible classes in the fixed class order. Labels identify the true class and the noisy prediction.</figcaption></figure>
+<p><a href="paired_comparisons.csv">Paired training and budget comparisons</a> · <a href="split_sensitivity.csv">Per-split and per-seed scores</a> · <a href="../README.md#follow-up-experiments">Reproduction commands</a></p>
+</body>
+</html>

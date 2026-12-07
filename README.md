@@ -11,6 +11,35 @@ Zihan Yuan, Rui Zeng, Xinmeng Hui, and Magnus Xia
 
 The 99 fits cover three training-label budgets and three random seeds. At 20% of the training pool, ResNet-18 with MixUp achieved 63.5% mean corrupted macro-F1, compared with 61.2% for geometry alone and 53.4% for the unaugmented model. The average weights all eight synthetic corruption conditions equally.
 
+The original experiment was run with the training code published in commit `03d83f17b9714f72f83ef0b57363f5991b7728c4`. Its fixed split seed was 576, with 8 epochs, batch size 48, AdamW at 0.001, weight decay 0.01, and all three label budgets and five CNN policies. The original [run metadata](results/run.json) predates the expanded fields in the current evaluator.
+
+Rebuild the original figures from the published [predictions](results/predictions.csv.gz) and [Grad-CAM source data](results/gradcam.json.gz) without rerunning training. The figure script reads compressed files directly.
+
+```powershell
+python fetch_dataset.py ../neu-mirror --verify-only
+python figures.py --data ../neu-mirror --results results
+```
+
+## Follow-up experiments
+
+The 30-epoch comparisons hold the split, 20% training pool, seeds, optimizer and validation rule fixed within each architecture. The fixed-step comparison instead uses 216 planned steps and checks validation every 27 steps at both label budgets. The logs record successful AMP updates when overflow causes a step to be skipped.
+
+```powershell
+python experiment.py --data ../neu-mirror --weights ../weights --out followup/long-mobile --architectures mobilenet --budgets 20 --policies geometry cutmix --epochs 30
+python experiment.py --data ../neu-mirror --weights ../weights --out followup/long-resnet --architectures resnet18 --budgets 20 --policies geometry mixup --epochs 30
+python experiment.py --data ../neu-mirror --weights ../weights --out followup/fixed-steps --architectures resnet18 --budgets 20 100 --policies geometry mixup --max-steps 216
+python experiment.py --data ../neu-mirror --weights ../weights --out followup/cam-reference --architectures resnet18 --budgets 20 --policies none --seeds 11 --save-checkpoints
+foreach ($split in 577, 578) {
+    python experiment.py --data ../neu-mirror --weights ../weights --out "followup/split-$split-mobile" --split-seed $split --architectures mobilenet --budgets 20 --policies geometry cutmix
+    python experiment.py --data ../neu-mirror --weights ../weights --out "followup/split-$split-resnet" --split-seed $split --architectures resnet18 --budgets 20 --policies geometry mixup
+}
+python followup_figures.py
+```
+
+Use fresh output paths when reproducing these runs. The [follow-up analysis](followup/index.html) gives the main findings. The [paired comparisons](followup/paired_comparisons.csv) and [split sensitivity results](followup/split_sensitivity.csv) report macro-F1 in percentage units. The [learning curves](followup/learning_curves.svg) show the mean and sample standard deviation across the three seeds. Per-run folders contain metrics, training logs and split manifests.
+
+The [20%-labels, seed-11 unaugmented ResNet-18 checkpoint](models/resnet18-none-20-seed11.pth) reproduces all 2,430 original class predictions for the configuration used in the poster confusion matrix. Its [new Grad-CAM archive](followup/cam-reference/gradcam.json.gz) contains both predicted-class maps and true-class maps from the final ResNet block, normalized per image.
+
 ## Data and trained models
 
 Fetch the pinned image folders and verify all 1,800 decoded images against the manifests:

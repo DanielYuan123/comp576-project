@@ -7,7 +7,12 @@ __pycache__/
 !/results/run.json
 !/results/similarity_screen.csv
 !/results/summary.csv
+!/results/predictions.csv.gz
+!/results/gradcam.json.gz
 !/results/figures/
+/followup/*/checkpoints/
+/followup/*/predictions.csv
+/followup/*/gradcam.json
 /results-reproduced/
 /results-checkpoint-*/
 *.pth

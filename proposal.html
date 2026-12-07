@@ -14,7 +14,7 @@ header{border-bottom:2px solid var(--line);padding-bottom:1rem}p,li{margin:.55re
 th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:.58rem}
 thead{display:table-header-group}tr,figure{break-inside:avoid}img{width:100%;height:auto}
 figure{margin:1.2rem 0}figcaption{font-size:.87rem}h2,h3{break-after:avoid}
-@media print{body{margin:0;max-width:none;font-size:10.5pt}h1{font-size:22pt}a{color:inherit} @page{margin:16mm}}
+@media print{body{margin:0;max-width:none;font-size:10.3pt}h1{font-size:22pt}a{color:inherit} main>ol:last-child li{margin:.27rem 0} @page{margin:16mm}}
 </style>
 </head>
 <body>
@@ -42,9 +42,10 @@ figure{margin:1.2rem 0}figcaption{font-size:.87rem}h2,h3{break-after:avoid}
 </ol>
 <figure><img alt="Experiment pipeline from image deduplication through clean and corrupted evaluation" src="results/figures/05_protocol.svg">
 <figcaption>Figure 1. The experimental pipeline. Training subsets are shared across methods within each seed.</figcaption></figure>
+<p><strong>Follow-up controls.</strong> The eight-epoch comparison allows the number of updates to grow with the label budget. At 20% labels, extend MobileNetV3-Small geometry and CutMix and ResNet-18 geometry and MixUp to 30 epochs, retaining the same split and validation selection rule. Separately compare 20% and 100% labels at 216 planned steps with validation every 27 steps. Save training and validation curves and actual optimizer-update counts. Repeat the two key policy comparisons at eight epochs on two additional stratified holdouts. For selected failure cases, hold the Grad-CAM target class fixed across the clean and noisy inputs.</p>
 
 <h2>4. Feasibility, Limitations, and Responsibilities</h2>
-<p>The complete image collection and both ImageNet checkpoints are accessible, and the runs use an RTX 4060 Laptop GPU. A perceptual similarity screen flagged 982 cross-split pairs with 64-bit difference-hash distance of at most two. Their highest pixel-aligned detail correlation after subtracting a Gaussian-smoothed image was 0.142. Visual inspection of the six highest-detail-correlation pairs showed distinct surface details. This screen covers similar, aligned crops. Near-duplicate acquisition groups, such as overlapping crops or crops from the same coil, remain a potential source of dependence. The evaluation covers synthetic changes on one held-out split. Split-to-split variability, localization, and defect-free false alarms require dedicated evaluation. Validation uses all 270 labeled development images at every budget, and reported seed variation includes changes in the sampled training subset at smaller budgets.</p>
+<p>The complete image collection and both ImageNet checkpoints are accessible, and the runs use an RTX 4060 Laptop GPU. A perceptual similarity screen flagged 982 cross-split pairs with 64-bit difference-hash distance of at most two. Their highest pixel-aligned detail correlation after subtracting a Gaussian-smoothed image was 0.142. Visual inspection of the six highest-detail-correlation pairs showed distinct surface details. This screen covers similar, aligned crops. Near-duplicate acquisition groups, such as overlapping crops or crops from the same coil, remain a potential source of dependence. The main grid covers synthetic changes on one held-out split. Two additional holdouts probe split sensitivity for the key policy pairs. Localization and defect-free false alarms require dedicated evaluation. Validation uses all 270 labeled development images at every budget, and reported seed variation includes changes in the sampled training subset at smaller budgets.</p>
 <p>Proposed ownership for group confirmation</p>
 <table>
 <thead><tr><th>Team member</th><th>Implementation and evidence</th></tr></thead>

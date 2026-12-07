@@ -1,6 +1,7 @@
 """Build poster figures and aggregated metrics from a completed experiment."""
 import argparse
 import csv
+import gzip
 import json
 from collections import defaultdict
 from pathlib import Path
@@ -19,8 +20,14 @@ MODELS = dict(resnet18="ResNet-18", mobilenet="MobileNetV3-Small", lbp="LBP + ri
 COLORS = ["#24537A", "#677685", "#B14D2C", "#147D72", "#8C5383"]
 
 
+def open_text(path):
+    if path.exists():
+        return path.open(newline="", encoding="utf-8")
+    return gzip.open(path.with_suffix(path.suffix + ".gz"), "rt", newline="", encoding="utf-8")
+
+
 def read_csv(path):
-    with path.open(newline="", encoding="utf-8") as stream:
+    with open_text(path) as stream:
         return list(csv.DictReader(stream))
 
 
@@ -127,7 +134,7 @@ def confusion_figure(predictions, directory, seed):
     save(fig, directory, "03_confusion_counts")
 
 
-def cam_figure(cams, directory):
+def cam_figure(cams, directory, same_target=False):
     chosen = [row for row in cams if row["policy"] == "none"][:3]
     if not chosen:
         return
@@ -140,19 +147,22 @@ def cam_figure(cams, directory):
             index = j // 2
             ax.imshow(np.array(entry["pixels"])[index, 0], cmap="gray", vmin=0, vmax=1)
             if j % 2:
-                cam = np.array(entry["maps"])[index, 0]
+                key = "true_class_maps" if same_target else "maps"
+                cam = np.array(entry[key])[index, 0]
                 ax.imshow(cam, cmap="magma", alpha=.62 * cam, vmin=0, vmax=1)
             ax.axis("off")
-        for ax, label in zip(axes_row, (f"True: {truth}", "Clean Grad-CAM",
-                                       f"Noisy prediction: {prediction}", "Noisy Grad-CAM")):
+        clean_title = f"CAM target: {truth}" if same_target else "Clean Grad-CAM"
+        noisy_title = f"CAM target: {truth}" if same_target else "Noisy Grad-CAM"
+        for ax, label in zip(axes_row, (f"True: {truth}", clean_title,
+                                       f"Noisy prediction: {prediction}", noisy_title)):
             ax.set_title(label, fontsize=9)
     fig.suptitle("Clean-correct images misclassified under severe noise")
-    save(fig, directory, "04_gradcam_failures")
+    save(fig, directory, "07_gradcam_same_target" if same_target else "04_gradcam_failures")
 
 
-def data_figure(data, directory):
+def data_figure(data, directory, split_seed):
     images, labels, _, _, _ = load_data(data)
-    test_ids = partition(labels)[-1]
+    test_ids = partition(labels, split_seed)[-1]
     keys = ["clean", "brightness_severe", "contrast_severe", "noise_severe", "blur_severe"]
     fig, axes = plt.subplots(6, len(keys), figsize=(8.7, 9.2), layout="constrained")
     for label, row in enumerate(axes):
@@ -228,8 +238,12 @@ def main():
     budget_figure(summary, figures)
     shift_figure(metrics, figures)
     confusion_figure(read_csv(args.results / "predictions.csv"), figures, metadata["seeds"][0])
-    cam_figure(json.loads((args.results / "gradcam.json").read_text(encoding="utf-8")), figures)
-    data_figure(args.data, figures)
+    with open_text(args.results / "gradcam.json") as stream:
+        cams = json.load(stream)
+    cam_figure(cams, figures)
+    if cams and "true_class_maps" in cams[0]:
+        cam_figure(cams, figures, same_target=True)
+    data_figure(args.data, figures, metadata["split_seed"])
     method_figure(figures)
     similarity_screen(args.data, args.results)
 

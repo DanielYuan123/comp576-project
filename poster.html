@@ -36,9 +36,11 @@ a{color:#16676c}
   body,header,section{print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .column:last-child{grid-column:auto}
   img{object-fit:contain}
-  .column:nth-child(2) img{max-height:6.05in}
-  img[src*="neu_examples"]{max-height:8in}
-  img[src*="gradcam_failures"]{max-height:5.7in}
+  .column:nth-child(2) img{max-height:5.55in}
+  img[src*="neu_examples"]{max-height:7.3in}
+  img[src*="gradcam_same_target"]{max-height:4.15in}
+  .refs{font-size:.78em}
+  .refs li{margin:.16em 0}
 }
 </style>
 </head>
@@ -52,18 +54,18 @@ a{color:#16676c}
 <div class="column">
 <section>
 <h2>Abstract</h2>
-<p>A steel defect classifier may work on clear images and fail when a camera becomes noisy or loses focus. We trained on labeled subsets of a six-class steel-image benchmark and ran 99 fits to measure clean and degraded performance across classifiers and augmentation policies. At 20% of training labels, MixUp with ResNet-18 improved average degraded macro-F1 by 10.2 percentage points over unaugmented ResNet-18. Severe noise remained difficult for both CNNs.</p>
+<p>Augmentation outcomes varied across backbones and data splits. At 20% labels, adding MixUp to geometry raised ResNet-18 mean corrupted macro-F1 by 2.3 points on the original split and lowered it on two additional splits. The MobileNetV3-Small CutMix gap versus geometry narrowed at 30 epochs and remained negative.</p>
 </section>
 <section>
 <h2>Background and motivation</h2>
-<p>Strong clean-image results and augmentation robustness on NEU have already been studied [1–3]. We ask how the trade-off changes when the same known defect classes have fewer labels. Matched comparisons help determine whether a policy that works with one backbone or lighting change also helps under other conditions.</p>
+<p>Prior NEU work studied texture descriptors, synthetic training images, few-shot learning, hierarchical features, and corruption robustness [1&ndash;3, 7&ndash;8]. We compare augmentation across backbones and label budgets under matched acquisition shifts.</p>
 <figure><img src="results/figures/00_neu_examples.svg" alt="Six defect categories under clean and four severe corruption conditions">
 <figcaption>Six NEU defect classes. Columns show the same example clean and after each severe simulated acquisition shift.</figcaption></figure>
 </section>
 <section>
 <h2>Experimentation and models</h2>
-<p>1,800 images decoded, one exact duplicate removed. Use fixed train, validation, and test partitions of 1,259, 270, and 270 images. Train with 252, 630, or 1,259 labels.</p>
-<p>Compare LBP + ridge to pretrained ResNet-18 and MobileNetV3-Small. CNN policies are no augmentation, geometry, photometric, MixUp, and CutMix [6]. The last three share the geometric transforms.</p>
+<p>Pool 1,800 JPEG crops from a pinned NEU-DET community mirror. Remove one pixel-identical duplicate and create a stratified train/validation/test split of 1,259/270/270. Train with 252, 630, or 1,259 labels.</p>
+<p>Compare LBP + ridge to ImageNet-pretrained ResNet-18 and MobileNetV3-Small [9&ndash;10]. CNN inputs are 128 &times; 128, with batch size 48. The main grid uses eight epochs and clean validation macro-F1 for checkpoint selection. Photometric jitter, MixUp, and CutMix build on geometry [6, 11].</p>
 <figure><img src="results/figures/05_protocol.svg" alt="Image deduplication, fixed split, model training, and held-out evaluation">
 <figcaption>Matched subsets and deterministic test corruptions. Select CNN checkpoints on clean validation macro-F1.</figcaption></figure>
 </section>
@@ -71,25 +73,25 @@ a{color:#16676c}
 <div class="column">
 <section class="key">
 <h2>Results at 20% of training labels</h2>
-<p>ResNet-18 + MixUp scored 63.5% under corruption, compared with 61.2% for geometry alone and 53.4% for no augmentation. The texture baseline reached 58.3%.</p>
+<p>At eight epochs, ResNet-18 + MixUp scored 10.2 points above no augmentation and 2.3 above geometry. Relative to geometry, paired changes were +2.68, +10.98, and &minus;6.66 points.</p>
 <table><thead><tr><th>Configuration</th><th>Clean F1</th><th>Corrupted F1</th></tr></thead>
-<tbody><tr><td>ResNet-18 · no augmentation</td><td>90.3%</td><td>53.4%</td></tr>
-<tr><td>ResNet-18 · geometry</td><td>88.1%</td><td>61.2%</td></tr>
-<tr><td>ResNet-18 · MixUp</td><td>93.2%</td><td>63.5%</td></tr>
-<tr><td>MobileNetV3-Small · geometry</td><td>86.2%</td><td>55.6%</td></tr>
-<tr><td>MobileNetV3-Small · CutMix</td><td>70.3%</td><td>36.6%</td></tr>
-<tr><td>LBP + ridge</td><td>90.2%</td><td>58.3%</td></tr></tbody></table>
-<p><small>Macro-F1 averaged across three seeds. Corrupted F1 averages eight conditions equally.</small></p>
+<tbody><tr><td>ResNet-18 &middot; no augmentation</td><td>90.3 &plusmn; 7.5</td><td>53.4 &plusmn; 6.7</td></tr>
+<tr><td>ResNet-18 &middot; geometry</td><td>88.1 &plusmn; 8.2</td><td>61.2 &plusmn; 4.6</td></tr>
+<tr><td>ResNet-18 &middot; MixUp</td><td>93.2 &plusmn; 3.1</td><td>63.5 &plusmn; 4.9</td></tr>
+<tr><td>MobileNetV3-Small &middot; geometry</td><td>86.2 &plusmn; 2.4</td><td>55.6 &plusmn; 5.4</td></tr>
+<tr><td>MobileNetV3-Small &middot; CutMix</td><td>70.3 &plusmn; 20.4</td><td>36.6 &plusmn; 13.4</td></tr>
+<tr><td>LBP + ridge</td><td>90.2 &plusmn; 1.0</td><td>58.3 &plusmn; 2.5</td></tr></tbody></table>
+<p><small>Macro-F1 (%) mean &plusmn; sample SD over three seeds on one split. Corrupted scores weight eight conditions equally.</small></p>
 </section>
 <section>
 <h2>Effect of the label budget</h2>
 <figure><img src="results/figures/01_label_budget.svg" alt="Clean and corrupted macro-F1 for every policy and training budget">
-<figcaption>ResNet-18 + MixUp achieved mean corrupted macro-F1 of 63.5%, 68.1%, and 71.9% at 20%, 50%, and 100% of training labels. CNN error bars show sample standard deviation over three seeds on one fixed split. The dashed line is LBP + ridge.</figcaption></figure>
+<figcaption>The eight-epoch protocol gives 48, 112, and 216 planned steps at 20%, 50%, and 100% labels. Error bars show CNN sample SD. The dashed line shows LBP + ridge.</figcaption></figure>
 </section>
 <section>
 <h2>Sensitivity to corruption</h2>
 <figure><img src="results/figures/02_corruption_profile.svg" alt="Macro-F1 by corruption at 20% training labels">
-<figcaption>Dimming, contrast loss, Gaussian noise and blur are tested at mild and severe levels [5]. Gaussian noise and blur are absent from the augmentation policies.</figcaption></figure>
+<figcaption>Custom mild and severe conditions for dimming, contrast loss, Gaussian noise and blur follow the common-corruption evaluation idea [5].</figcaption></figure>
 </section>
 </div>
 <div class="column">
@@ -98,13 +100,14 @@ a{color:#16676c}
 <p>At 20% labels, mean severe-noise macro-F1 stayed below 31% for every CNN policy. In the illustrated unaugmented run, severe noise reduced recall to 0 of 45 for inclusion, rolled-in scale, and scratches. Patches retained 45 of 45.</p>
 <figure><img src="results/figures/03_confusion_counts.svg" alt="Clean and severe-noise confusion matrices">
 <figcaption>ResNet-18, no augmentation, 20% labels, seed 11. Each true class has 45 test crops.</figcaption></figure>
-<figure><img src="results/figures/04_gradcam_failures.svg" alt="Predicted-class Grad-CAM overlays before and after severe noise">
-<figcaption>Illustrative clean-correct crops that change class under severe noise. Heatmaps show relative predicted-class activation within each image [4].</figcaption></figure>
+<figure><img src="followup/07_gradcam_same_target.svg" alt="Same-target Grad-CAM overlays before and after severe noise">
+<figcaption>First clean-correct failure per displayed class under severe noise. Both maps target the true class at the same layer and are normalized per image [4].</figcaption></figure>
 </section>
 <section>
 <h2>Conclusion</h2>
-<p>Augmentation gains depended on the backbone and corruption. At 20% labels, CutMix reduced MobileNetV3-Small mean corrupted macro-F1 by 19.0 percentage points relative to geometry. For ResNet-18, photometric jitter improved severe-blur macro-F1 by 12.4 points over geometry while reducing mean corrupted macro-F1 by 2.3 points.</p>
-<p>These are crop-level results under synthetic shifts on one benchmark. Next, rerun the strongest paired comparisons on additional splits and use genuine camera changes and defect-free crops to check transfer and false alarms.</p>
+<p><strong>Longer training.</strong> At 20% labels, the MobileNet CutMix gap versus geometry narrowed from &minus;19.0 points at 8 epochs to &minus;10.3 at 30. All three paired differences remained negative. The ResNet MixUp gap was +2.3 points at 8 epochs and +1.7 at 30.</p>
+<p><strong>Split sensitivity.</strong> At eight epochs, ResNet MixUp versus geometry gave +2.3, &minus;5.3, and &minus;1.8 points across the three split means. MobileNet CutMix averaged below geometry on all three splits.</p>
+<p><strong>Update budget.</strong> With 216 planned steps, the ResNet MixUp gap between 100% and 20% labels fell from 8.4 to 3.8 points. These scores cover crops under synthetic shifts.</p>
 </section>
 <section class="refs">
 <h2>References</h2>
@@ -115,6 +118,11 @@ a{color:#16676c}
 <li>Selvaraju et al. Gradient-weighted class activation mapping. <a href="https://arxiv.org/abs/1610.02391">ICCV, 2017</a>.</li>
 <li>Hendrycks and Dietterich. Common-corruption benchmarks. <a href="https://arxiv.org/abs/1903.12261">ICLR, 2019</a>.</li>
 <li>Yun et al. CutMix regularization. <a href="https://openaccess.thecvf.com/content_ICCV_2019/html/Yun_CutMix_Regularization_Strategy_to_Train_Strong_Classifiers_With_Localizable_Features_ICCV_2019_paper.html">ICCV, 2019</a>.</li>
+<li>Nagy and Cz&uacute;ni. <a href="https://doi.org/10.3390/app12083967">Few-shot steel surface classification, 2022</a>.</li>
+<li>He et al. <a href="https://doi.org/10.1109/TIM.2019.2915404">Hierarchical steel-defect features, 2020</a>.</li>
+<li>He et al. <a href="https://arxiv.org/abs/1512.03385">ResNet, 2016</a>.</li>
+<li>Howard et al. <a href="https://arxiv.org/abs/1905.02244">MobileNetV3, 2019</a>.</li>
+<li>Zhang et al. <a href="https://arxiv.org/abs/1710.09412">MixUp, 2018</a>.</li>
 </ol>
 </section>
 </div>

@@ -60,8 +60,8 @@ def load_data(root):
             [paths[i].relative_to(root).as_posix() for i in keep], [hashes[i] for i in keep], dropped)
 
 
-def partition(labels):
-    rng = np.random.default_rng(576)
+def partition(labels, split_seed=576):
+    rng = np.random.default_rng(split_seed)
     parts = [[], [], []]
     for label in range(len(CLASSES)):
         indices = rng.permutation(np.flatnonzero(labels == label))
@@ -161,7 +161,8 @@ def predict(model, images):
         return torch.cat([model(normalize(batch)).float() for batch in images.split(64)])
 
 
-def train(architecture, policy, seed, weights, train_x, train_y, val_x, val_y, epochs):
+def train(architecture, policy, seed, weights, train_x, train_y, val_x, val_y,
+          epochs, max_steps=None):
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     model, layer = build_model(architecture, weights)
@@ -169,32 +170,62 @@ def train(architecture, policy, seed, weights, train_x, train_y, val_x, val_y, e
     optimizer = torch.optim.AdamW(model.parameters(), lr=.001, weight_decay=.01)
     scaler = torch.amp.GradScaler("cuda")
     best_key = (-1.0, float("-inf"))
-    for epoch in range(1, epochs + 1):
-        model.train()
-        for indices in torch.randperm(len(train_x), device="cuda").split(48):
-            if len(indices) == 1:
-                continue
-            images, labels = augment(train_x[indices], policy, rng), train_y[indices]
-            images, labels2, ratio = mix_batch(images, labels, policy, rng)
-            optimizer.zero_grad(set_to_none=True)
-            with torch.autocast("cuda", dtype=torch.float16):
-                logits = model(normalize(images))
-                loss = ratio * F.cross_entropy(logits, labels)
-                if ratio < 1:
-                    loss = loss + (1 - ratio) * F.cross_entropy(logits, labels2)
-            scaler.scale(loss).backward()
-            scaler.step(optimizer)
-            scaler.update()
+    batches_per_epoch = len(train_x) // 48 + (len(train_x) % 48 > 1)
+    interval = 27 if max_steps is not None else batches_per_epoch
+    total_steps = max_steps if max_steps is not None else epochs * batches_per_epoch
+
+    def batches():
+        while True:
+            for indices in torch.randperm(len(train_x), device="cuda").split(48):
+                if len(indices) > 1:
+                    yield indices
+
+    iterator = batches()
+    history = []
+    processed = 0
+    updates = 0
+    started = time.perf_counter()
+    for step in range(1, total_steps + 1):
+        if (step - 1) % interval == 0:
+            model.train()
+            interval_losses = []
+            interval_images = 0
+        indices = next(iterator)
+        images, labels = augment(train_x[indices], policy, rng), train_y[indices]
+        images, labels2, ratio = mix_batch(images, labels, policy, rng)
+        optimizer.zero_grad(set_to_none=True)
+        with torch.autocast("cuda", dtype=torch.float16):
+            logits = model(normalize(images))
+            loss = ratio * F.cross_entropy(logits, labels)
+            if ratio < 1:
+                loss = loss + (1 - ratio) * F.cross_entropy(logits, labels2)
+        scaler.scale(loss).backward()
+        old_scale = scaler.get_scale()
+        scaler.step(optimizer)
+        scaler.update()
+        updates += int(scaler.get_scale() >= old_scale)
+        interval_losses.append(loss.detach() * len(indices))
+        interval_images += len(indices)
+        processed += len(indices)
+        if step % interval and step != total_steps:
+            continue
         model.eval()
         logits = predict(model, val_x)
         score = metrics(val_y.cpu().numpy(), logits.argmax(1).cpu().numpy())[1]
         key = (score, -F.cross_entropy(logits, val_y).item())
+        history.append(dict(epoch=(step + batches_per_epoch - 1) // batches_per_epoch,
+                            steps=step, optimizer_updates=updates, images_processed=processed,
+                            training_loss=torch.stack(interval_losses).sum().item() / interval_images,
+                            validation_f1=float(score), validation_loss=-key[1],
+                            learning_rate=optimizer.param_groups[0]["lr"],
+                            elapsed_seconds=time.perf_counter() - started))
         if key > best_key:
             best_key = key
-            best_epoch = epoch
+            best_epoch = history[-1]["epoch"]
+            best_step = step
             best_state = {name: value.detach().clone() for name, value in model.state_dict().items()}
     model.load_state_dict(best_state)
-    return model, layer, best_epoch, best_key[0]
+    return model, layer, best_epoch, best_key[0], best_step, history
 
 
 @torch.no_grad()
@@ -236,7 +267,7 @@ def run(args):
     images, labels, names, hashes, dropped = load_data(args.data)
     if dropped:
         write_csv(args.out / "duplicates_removed.csv", dropped)
-    train_ids, val_ids, test_ids = partition(labels)
+    train_ids, val_ids, test_ids = partition(labels, args.split_seed)
     write_csv(args.out / "manifest.csv", [
         dict(image=names[i], label=CLASSES[labels[i]], split=split, pixel_sha256=hashes[i])
         for split, indices in zip(("train", "validation", "test"), (train_ids, val_ids, test_ids))
@@ -247,7 +278,7 @@ def run(args):
     test = {key: stack_images(images, test_ids, shift) for key, shift in SHIFTS.items()}
     test_y = labels[test_ids]
     classical_test = {key: lbp_features(value) for key, value in test.items()}
-    rows, predictions, cams = [], [], []
+    rows, predictions, cams, curves = [], [], [], []
     for seed in args.seeds:
         rng = np.random.default_rng(seed)
         nested = [rng.permutation(train_ids[labels[train_ids] == label])
@@ -268,17 +299,21 @@ def run(args):
                     best_epoch, val_f1 = 0, metrics(
                         val_y.cpu().numpy(), (lbp_features(val_x) @ weights).argmax(1).cpu().numpy())[1]
                     parameter_count = weights.numel()
+                    best_step = 0
                 else:
-                    model, layer, best_epoch, val_f1 = train(
-                        arch, policy, seed, args.weights, train_x, train_y, val_x, val_y, args.epochs)
+                    model, layer, best_epoch, val_f1, best_step, history = train(
+                        arch, policy, seed, args.weights, train_x, train_y, val_x, val_y,
+                        args.epochs, args.max_steps)
                     parameter_count = sum(p.numel() for p in model.parameters())
                 torch.cuda.synchronize()
                 seconds = time.perf_counter() - start
                 identity = dict(architecture=arch, policy=policy, budget=budget, seed=seed)
+                if arch != "lbp":
+                    curves.extend(dict(**identity, **point) for point in history)
                 if args.save_checkpoints and arch != "lbp":
                     checkpoint_dir = args.out / "checkpoints"
                     checkpoint_dir.mkdir(exist_ok=True)
-                    torch.save(dict(**identity, epoch=best_epoch, classes=list(CLASSES),
+                    torch.save(dict(**identity, epoch=best_epoch, steps=best_step, classes=list(CLASSES),
                                     input_size=SIZE, validation_f1=float(val_f1),
                                     state_dict={k: v.cpu() for k, v in model.state_dict().items()}),
                                checkpoint_dir / f"{arch}-{policy}-{budget}-seed{seed}.pth")
@@ -289,7 +324,7 @@ def run(args):
                     per_condition[condition] = pred
                     accuracy, f1, recall = metrics(test_y, pred)
                     rows.append(dict(**identity, condition=condition, accuracy=accuracy, macro_f1=f1,
-                                     validation_f1=val_f1, checkpoint_epoch=best_epoch,
+                                     validation_f1=val_f1, checkpoint_epoch=best_epoch, checkpoint_step=best_step,
                                      training_seconds=seconds, parameters=parameter_count,
                                      **{f"recall_{label}": r for label, r in zip(CLASSES, recall)}))
                     predictions.extend(dict(**identity, condition=condition, image=names[i],
@@ -305,17 +340,22 @@ def run(args):
                             pair = torch.cat([test["clean"][idx:idx+1], test["noise_severe"][idx:idx+1]])
                             targets = torch.tensor([clean[idx], noisy[idx]], device="cuda")
                             maps = grad_cam(model, layer, pair, targets)
+                            truth_maps = grad_cam(model, layer, pair, torch.full_like(targets, label))
                             cams.append(dict(policy=policy, image=names[test_ids[idx]], actual=CLASSES[label],
                                              noisy_prediction=CLASSES[noisy[idx]], pixels=pair.cpu().numpy().tolist(),
-                                             maps=maps.tolist()))
+                                             maps=maps.tolist(), true_class_maps=truth_maps.tolist()))
                 write_csv(args.out / "metrics.csv", rows)
                 print(f"{seed} {budget:3d}% {arch:10s} {policy:8s} val F1={val_f1:.3f} ({seconds:.1f}s)", flush=True)
     write_csv(args.out / "predictions.csv", predictions)
+    if curves:
+        write_csv(args.out / "learning_curves.csv", curves)
     (args.out / "gradcam.json").write_text(json.dumps(cams), encoding="utf-8")
     (args.out / "run.json").write_text(json.dumps(dict(
         epochs=args.epochs, input_size=SIZE, seeds=args.seeds, architectures=args.architectures,
         budgets=args.budgets, policies=args.policies,
-        split_seed=576, shifts=SHIFTS, torch=torch.__version__,
+        split_seed=args.split_seed, max_steps=args.max_steps, batch_size=48,
+        optimizer="AdamW", learning_rate=.001, weight_decay=.01,
+        shifts=SHIFTS, torch=torch.__version__,
         device=torch.cuda.get_device_name()), indent=2), encoding="utf-8")
 
 
@@ -325,9 +365,14 @@ if __name__ == "__main__":
     parser.add_argument("--weights", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--epochs", type=int, default=8)
+    parser.add_argument("--max-steps", type=int)
+    parser.add_argument("--split-seed", type=int, default=576)
     parser.add_argument("--seeds", type=int, nargs="+", default=SEEDS)
     parser.add_argument("--architectures", choices=ARCHITECTURES, nargs="+", default=ARCHITECTURES)
     parser.add_argument("--budgets", type=int, choices=(20, 50, 100), nargs="+", default=(20, 50, 100))
     parser.add_argument("--policies", choices=POLICIES, nargs="+", default=POLICIES)
     parser.add_argument("--save-checkpoints", action="store_true")
-    run(parser.parse_args())
+    args = parser.parse_args()
+    if args.epochs < 1 or (args.max_steps is not None and args.max_steps < 1):
+        parser.error("Training budgets must be positive")
+    run(args)
