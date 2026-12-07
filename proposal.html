@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revised COMP/ELEC 576 Project Proposal</title>
+<style>
+:root{color-scheme:light;--ink:#172b39;--accent:#165d61;--line:#cad8dd}
+body{max-width:790px;margin:3rem auto;padding:0 1.5rem;color:var(--ink);font:16px/1.56 Georgia,serif}
+h1,h2,h3,th,.course{font-family:"Segoe UI",sans-serif;color:var(--accent);line-height:1.18}
+h1{font-size:2.35rem;margin:.6rem 0 1rem}h2{font-size:1.35rem;margin:2rem 0 .7rem}h3{font-size:1rem}
+header{border-bottom:2px solid var(--line);padding-bottom:1rem}p,li{margin:.55rem 0}
+.course{font-weight:650}a{color:#135777}table{border-collapse:collapse;width:100%;line-height:1.36}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:.58rem}
+thead{display:table-header-group}tr,figure{break-inside:avoid}img{width:100%;height:auto}
+figure{margin:1.2rem 0}figcaption{font-size:.87rem}h2,h3{break-after:avoid}
+@media print{body{margin:0;max-width:none;font-size:10.5pt}h1{font-size:22pt}a{color:inherit} @page{margin:16mm}}
+</style>
+</head>
+<body>
+<header>
+<div class="course">COMP/ELEC 576 Final Project Proposal · Revised</div>
+<h1>Data Augmentation for Robust Steel Surface Defect Classification under Limited Labels</h1>
+<p>Zihan Yuan (zy71), Rui Zeng (rz80), Xinmeng Hui (xh68), Magnus Xia (zx66)</p>
+<p>Rice University · Fall 2026</p>
+</header>
+<main>
+<h2>1. Abstract</h2>
+<p>Steel inspection cameras can capture the same defect under different lighting, focus, or noise. We study how those changes affect six-way classification when only part of the training pool is labeled. Using one deduplicated NEU split, we compare a classical texture classifier, two pretrained CNNs, and five CNN augmentation policies across three label budgets. We measure performance on clean images and eight controlled acquisition shifts and inspect classes that lose recall. The empirical contribution is a matched comparison of how augmentation effects vary with backbone, label count, and corruption, including whether performance gains carry over from modeled brightness and contrast changes to noise and blur.</p>
+
+<h2>2. Background and Motivation</h2>
+<p>High accuracy on clean defect crops is already well established in NEU studies. Song and Yan proposed noise-robust completed local binary patterns [1]. He et al. evaluated multilevel CNN features for NEU-CLS classification and closely related detection [2]. Nagy and Czúni benchmarked EfficientNet and adapted randomized classifiers to scarce examples and new classes [3]. Jin et al. evaluated EDCGAN with MobileNetV2 on NEU steel imagery [4]. Most directly, Yang et al. compared augmentation strategies on NEU-CLS and two other industrial datasets using ResNet-18, multiple splits, and synthetic corruptions [5]. These studies cover feature design, data scarcity, and robustness from several directions.</p>
+<p>We focus on a narrower decision facing a team with a finite labeling budget. Given the same six known classes, the same held-out images, and identical subsets for all methods at each seed, does the augmentation ranking depend on the model and the number of labels? Does a policy help brightness and contrast, and how does its performance change under two kinds of degradation absent from training? We will examine predictions and class recall to locate where any averages break down. This controlled comparison complements prior work centered on improved architectures, novel-class adaptation, or robustness with a fixed backbone. We expect brightness and contrast jitter to reduce the corresponding shifts, with a weaker transfer to noise and blur. MixUp and CutMix may behave differently because CutMix can remove a small defect while its target still receives weight.</p>
+
+<h2>3. Experimentation and Implementation</h2>
+<ol>
+<li><strong>Verify image access and construct a fixed split.</strong> We decoded all 1,800 source images (300 per named defect, 200 × 200 pixels) from a public NEU-DET mirror and use the filename class labels for crop classification [6, 7]. Decoded grayscale SHA-256 identified one duplicate in the patches class. The 1,799 retained images yield 1,259 train, 270 validation, and 270 test images after a stratified split. Each seed supplies nested, stratified 20%, 50%, and 100% training subsets with 252, 630, and 1,259 images. A manifest records the path, label, partition and decoded hash for every image.</li>
+<li><strong>Compare a texture baseline and two CNN backbones.</strong> The texture classifier uses 8-neighbor local binary pattern histograms over the entire image and four quadrants with an L2-regularized ridge classifier. Fine-tune ImageNet-pretrained ResNet-18 and MobileNetV3-Small [8, 9] on triplicated grayscale images resized to 128 × 128 and normalized with ImageNet statistics. Use AdamW (learning rate 0.001, weight decay 0.01), batch size 48, and eight epochs. Choose the checkpoint with highest clean validation macro-F1, breaking ties by lower validation loss and then earlier epoch. Hold epochs fixed across comparisons. Larger subsets therefore also receive more optimizer updates.</li>
+<li><strong>Ablate augmentation.</strong> For each CNN, compare identity preprocessing, flips and rotations within ±10°, and three extensions to the same geometric policy. Add brightness factors of 0.55–1.35 and contrast factors of 0.65–1.35, MixUp with α = 0.4 [10], or CutMix with α = 1 and area-adjusted targets [11]. The texture baseline uses identity preprocessing. Cross the 11 model-policy combinations with three budgets and seeds 11, 22, and 33, for 99 fits.</li>
+<li><strong>Stress-test the same held-out images.</strong> Following the common-corruption evaluation approach [12], score clean inputs and two severities each of dimming (0.75, 0.50), contrast loss (0.70, 0.40), additive Gaussian noise (σ = 0.06, 0.14 in normalized intensity), and Gaussian blur (radii 1.5 and 3.5 source pixels). Apply each corruption to the source image before resizing and reuse the seeded noise per image across runs. Noise and blur are absent from the training policies.</li>
+<li><strong>Measure and inspect failures.</strong> Record accuracy, macro-F1, per-class recall, fitting time, and trainable parameters. Compute the unweighted mean macro-F1 over eight corruptions and the clean-to-corrupted difference in percentage points. Report means and sample standard deviations over seeds. Inspect clean and severe-noise confusion matrices, then use predicted-class Grad-CAM [13] on the first clean-correct to severe-noise-wrong image per true class for 20% ResNet-18 runs with seed 11. Read heatmaps alongside the images as qualitative evidence of model attention.</li>
+</ol>
+<figure><img alt="Experiment pipeline from image deduplication through clean and corrupted evaluation" src="results/figures/05_protocol.svg">
+<figcaption>Figure 1. The experimental pipeline. Training subsets are shared across methods within each seed.</figcaption></figure>
+
+<h2>4. Feasibility, Limitations, and Responsibilities</h2>
+<p>The complete image collection and both ImageNet checkpoints are accessible, and the runs use an RTX 4060 Laptop GPU. A perceptual similarity screen flagged 982 cross-split pairs with 64-bit difference-hash distance of at most two. Their highest pixel-aligned detail correlation after subtracting a Gaussian-smoothed image was 0.142. Visual inspection of the six highest-detail-correlation pairs showed distinct surface details. This screen covers similar, aligned crops. Near-duplicate acquisition groups, such as overlapping crops or crops from the same coil, remain a potential source of dependence. The evaluation covers synthetic changes on one held-out split. Split-to-split variability, localization, and defect-free false alarms require dedicated evaluation. Validation uses all 270 labeled development images at every budget, and reported seed variation includes changes in the sampled training subset at smaller budgets.</p>
+<p>Proposed ownership for group confirmation</p>
+<table>
+<thead><tr><th>Team member</th><th>Implementation and evidence</th></tr></thead>
+<tbody>
+<tr><td>Zihan Yuan</td><td>Verify source and class mapping. Audit the deduplication and train/validation/test manifest. Implement and document the LBP baseline.</td></tr>
+<tr><td>Rui Zeng</td><td>Implement both pretrained backbones and three label budgets. Reproduce the unaugmented controls and document validation selection, model size, and timing.</td></tr>
+<tr><td>Xinmeng Hui</td><td>Implement and inspect the four augmentation policies. Check matched subsets and calculate clean and corrupted macro-F1 differences across seeds.</td></tr>
+<tr><td>Magnus Xia</td><td>Implement deterministic corruptions and per-class metrics. Audit confusion matrices and Grad-CAM examples and integrate figures into the poster.</td></tr>
+</tbody>
+</table>
+<p>Before the poster, review the manifest, reproduce one peer-owned configuration, and agree on captions tied to measured results. After the presentation, record feedback, verify the contributions each person completed, and assemble the IEEE-format final report.</p>
+
+<h2>5. Potential Impact</h2>
+<p>Industrial inspection teams can use this evaluation design to decide which augmentation to try first when annotation time is limited, or to identify whether they need improved camera focus, lighting, or additional data. The same protocol could be adapted to printed circuit board or ceramic tile inspection, where small defects and uneven illumination can also affect decisions. Those applications would require their own defect and normal samples, measured acquisition changes, and site-specific validation.</p>
+
+<h2>6. References</h2>
+<ol>
+<li>K. Song and Y. Yan, “A noise robust method based on completed local binary patterns for hot-rolled steel strip surface defects,” <em>Applied Surface Science</em>, 2013. <a href="https://doi.org/10.1016/j.apsusc.2013.09.002">DOI</a></li>
+<li>Y. He, K. Song, Q. Meng, and Y. Yan, “An End-to-End Steel Surface Defect Detection Approach via Fusing Multiple Hierarchical Features,” <em>IEEE Transactions on Instrumentation and Measurement</em>, 2020. <a href="https://doi.org/10.1109/TIM.2019.2915404">DOI</a></li>
+<li>A. M. Nagy and L. Czúni, “Classification and Fast Few-Shot Learning of Steel Surface Defects with Randomized Network,” <em>Applied Sciences</em>, 2022. <a href="https://doi.org/10.3390/app12083967">DOI</a></li>
+<li>G. Jin et al., “An End-to-End Steel Surface Classification Approach Based on EDCGAN and MobileNet V2,” <em>Sensors</em>, 2023. <a href="https://doi.org/10.3390/s23041953">DOI</a></li>
+<li>S. Yang, Z. Jiao, and M. Jung, “Robustness and Reproducibility of Hard Augmentation and Prediction Consistency for Industrial Surface-Defect Classification,” <em>Technologies</em>, 2026. <a href="https://doi.org/10.3390/technologies14110767">DOI</a></li>
+<li>Northeastern University, <a href="https://faculty.neu.edu.cn/songkc/en/zdylm/263265/">NEU Surface Defect Database</a>.</li>
+<li>S. Mukherjee, <a href="https://github.com/siddhartamukherjee/NEU-DET-Steel-Surface-Defect-Detection/tree/351bee21b56bbf97a1e1d18262bceb202eb7ef41">NEU-DET community image mirror</a>, commit 351bee2.</li>
+<li>K. He et al., “Deep Residual Learning for Image Recognition,” CVPR, 2016. <a href="https://arxiv.org/abs/1512.03385">Paper</a></li>
+<li>A. Howard et al., “Searching for MobileNetV3,” ICCV, 2019. <a href="https://arxiv.org/abs/1905.02244">Paper</a></li>
+<li>H. Zhang et al., “mixup: Beyond Empirical Risk Minimization,” ICLR, 2018. <a href="https://arxiv.org/abs/1710.09412">Paper</a></li>
+<li>S. Yun et al., “CutMix: Regularization Strategy to Train Strong Classifiers With Localizable Features,” ICCV, 2019. <a href="https://openaccess.thecvf.com/content_ICCV_2019/html/Yun_CutMix_Regularization_Strategy_to_Train_Strong_Classifiers_With_Localizable_Features_ICCV_2019_paper.html">Paper</a></li>
+<li>D. Hendrycks and T. Dietterich, “Benchmarking Neural Network Robustness to Common Corruptions and Perturbations,” ICLR, 2019. <a href="https://arxiv.org/abs/1903.12261">Paper</a></li>
+<li>R. R. Selvaraju et al., “Grad-CAM: Visual Explanations from Deep Networks via Gradient-Based Localization,” ICCV, 2017. <a href="https://arxiv.org/abs/1610.02391">Paper</a></li>
+</ol>
+</main>
+</body>
+</html>

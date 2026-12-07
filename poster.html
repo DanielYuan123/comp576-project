@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>COMP/ELEC 576 Poster Draft · Steel Surface Defects</title>
+<style>
+:root{color-scheme:light;--ink:#172836;--dim:#485968;--teal:#14635e;--line:#c9dbdb}
+*{box-sizing:border-box}body{margin:0;background:#e8eff0;color:var(--ink);font:16px/1.42 "Segoe UI",Arial,sans-serif}
+.page{max-width:1720px;margin:auto;background:#f7fbfb}
+header{padding:33px 42px;background:#123746;color:white}
+header h1{font-size:clamp(28px,3.4vw,56px);line-height:1.07;max-width:1300px;margin:.2em 0 .32em;letter-spacing:-.026em}
+header p{margin:0;color:#e2eeee;font-size:1.06rem}
+main{display:grid;grid-template-columns:1.04fr 1.53fr 1.04fr;gap:22px;padding:24px}
+.column{display:flex;flex-direction:column;gap:18px;min-width:0}
+section{background:#fff;border:1px solid var(--line);padding:16px;break-inside:avoid}
+h2{margin:0 0 .55rem;color:var(--teal);font-size:1.35rem;line-height:1.12}
+p{margin:.4em 0}strong{color:#153e48}
+table{width:100%;border-collapse:collapse;font-size:.9em}
+th,td{padding:.3em;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--teal)}th:not(:first-child),td:not(:first-child){text-align:right;white-space:nowrap}
+figure{margin:.7rem 0 .1rem}img{display:block;width:100%;height:auto}
+figcaption{font-size:.8rem;color:var(--dim);line-height:1.35}
+ul,ol{padding-left:1.22rem;margin:.5em 0}li{margin:.25em 0}
+a{color:#16676c}
+.key{background:#e7f4f2;border-color:#9dbebd}
+.refs{font-size:.85em}
+@media(max-width:1060px){main{grid-template-columns:1fr 1fr}.column:last-child{grid-column:1/-1}}
+@media(max-width:650px){main{display:block;padding:12px}.column{margin-bottom:12px}header{padding:20px}}
+@media print{
+  @page{size:36in 24in;margin:.5in}
+  html{font-size:22px}body{font-size:22px;background:white}
+  .page{max-width:none}header{padding:38px 48px}
+  header h1{max-width:none;font-size:62px}
+  main{grid-template-columns:1.05fr 1.60fr 1.05fr;gap:24px;padding:26px 0}
+  body,header,section{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .column:last-child{grid-column:auto}
+  img{object-fit:contain}
+  .column:nth-child(2) img{max-height:6.05in}
+  img[src*="neu_examples"]{max-height:8in}
+  img[src*="gradcam_failures"]{max-height:5.7in}
+}
+</style>
+</head>
+<body>
+<div class="page">
+<header>
+<h1>Data Augmentation for Robust Steel Surface Defect Classification</h1>
+<p>Zihan Yuan · Rui Zeng · Xinmeng Hui · Magnus Xia &nbsp; | &nbsp; Rice University · COMP/ELEC 576</p>
+</header>
+<main>
+<div class="column">
+<section>
+<h2>Abstract</h2>
+<p>A steel defect classifier may work on clear images and fail when a camera becomes noisy or loses focus. We trained on labeled subsets of a six-class steel-image benchmark and ran 99 fits to measure clean and degraded performance across classifiers and augmentation policies. At 20% of training labels, MixUp with ResNet-18 improved average degraded macro-F1 by 10.2 percentage points over unaugmented ResNet-18. Severe noise remained difficult for both CNNs.</p>
+</section>
+<section>
+<h2>Background and motivation</h2>
+<p>Strong clean-image results and augmentation robustness on NEU have already been studied [1–3]. We ask how the trade-off changes when the same known defect classes have fewer labels. Matched comparisons help determine whether a policy that works with one backbone or lighting change also helps under other conditions.</p>
+<figure><img src="results/figures/00_neu_examples.svg" alt="Six defect categories under clean and four severe corruption conditions">
+<figcaption>Six NEU defect classes. Columns show the same example clean and after each severe simulated acquisition shift.</figcaption></figure>
+</section>
+<section>
+<h2>Experimentation and models</h2>
+<p>1,800 images decoded, one exact duplicate removed. Use fixed train, validation, and test partitions of 1,259, 270, and 270 images. Train with 252, 630, or 1,259 labels.</p>
+<p>Compare LBP + ridge to pretrained ResNet-18 and MobileNetV3-Small. CNN policies are no augmentation, geometry, photometric, MixUp, and CutMix [6]. The last three share the geometric transforms.</p>
+<figure><img src="results/figures/05_protocol.svg" alt="Image deduplication, fixed split, model training, and held-out evaluation">
+<figcaption>Matched subsets and deterministic test corruptions. Select CNN checkpoints on clean validation macro-F1.</figcaption></figure>
+</section>
+</div>
+<div class="column">
+<section class="key">
+<h2>Results at 20% of training labels</h2>
+<p>ResNet-18 + MixUp scored 63.5% under corruption, compared with 61.2% for geometry alone and 53.4% for no augmentation. The texture baseline reached 58.3%.</p>
+<table><thead><tr><th>Configuration</th><th>Clean F1</th><th>Corrupted F1</th></tr></thead>
+<tbody><tr><td>ResNet-18 · no augmentation</td><td>90.3%</td><td>53.4%</td></tr>
+<tr><td>ResNet-18 · geometry</td><td>88.1%</td><td>61.2%</td></tr>
+<tr><td>ResNet-18 · MixUp</td><td>93.2%</td><td>63.5%</td></tr>
+<tr><td>MobileNetV3-Small · geometry</td><td>86.2%</td><td>55.6%</td></tr>
+<tr><td>MobileNetV3-Small · CutMix</td><td>70.3%</td><td>36.6%</td></tr>
+<tr><td>LBP + ridge</td><td>90.2%</td><td>58.3%</td></tr></tbody></table>
+<p><small>Macro-F1 averaged across three seeds. Corrupted F1 averages eight conditions equally.</small></p>
+</section>
+<section>
+<h2>Effect of the label budget</h2>
+<figure><img src="results/figures/01_label_budget.svg" alt="Clean and corrupted macro-F1 for every policy and training budget">
+<figcaption>ResNet-18 + MixUp achieved mean corrupted macro-F1 of 63.5%, 68.1%, and 71.9% at 20%, 50%, and 100% of training labels. CNN error bars show sample standard deviation over three seeds on one fixed split. The dashed line is LBP + ridge.</figcaption></figure>
+</section>
+<section>
+<h2>Sensitivity to corruption</h2>
+<figure><img src="results/figures/02_corruption_profile.svg" alt="Macro-F1 by corruption at 20% training labels">
+<figcaption>Dimming, contrast loss, Gaussian noise and blur are tested at mild and severe levels [5]. Gaussian noise and blur are absent from the augmentation policies.</figcaption></figure>
+</section>
+</div>
+<div class="column">
+<section>
+<h2>Failure analysis</h2>
+<p>At 20% labels, mean severe-noise macro-F1 stayed below 31% for every CNN policy. In the illustrated unaugmented run, severe noise reduced recall to 0 of 45 for inclusion, rolled-in scale, and scratches. Patches retained 45 of 45.</p>
+<figure><img src="results/figures/03_confusion_counts.svg" alt="Clean and severe-noise confusion matrices">
+<figcaption>ResNet-18, no augmentation, 20% labels, seed 11. Each true class has 45 test crops.</figcaption></figure>
+<figure><img src="results/figures/04_gradcam_failures.svg" alt="Predicted-class Grad-CAM overlays before and after severe noise">
+<figcaption>Illustrative clean-correct crops that change class under severe noise. Heatmaps show relative predicted-class activation within each image [4].</figcaption></figure>
+</section>
+<section>
+<h2>Conclusion</h2>
+<p>Augmentation gains depended on the backbone and corruption. At 20% labels, CutMix reduced MobileNetV3-Small mean corrupted macro-F1 by 19.0 percentage points relative to geometry. For ResNet-18, photometric jitter improved severe-blur macro-F1 by 12.4 points over geometry while reducing mean corrupted macro-F1 by 2.3 points.</p>
+<p>These are crop-level results under synthetic shifts on one benchmark. Next, rerun the strongest paired comparisons on additional splits and use genuine camera changes and defect-free crops to check transfer and false alarms.</p>
+</section>
+<section class="refs">
+<h2>References</h2>
+<ol>
+<li>Song and Yan. Completed local binary patterns for hot-rolled steel defects. <a href="https://doi.org/10.1016/j.apsusc.2013.09.002">Applied Surface Science, 2013</a>.</li>
+<li>Jin et al. EDCGAN and MobileNetV2 for steel surface classification. <a href="https://doi.org/10.3390/s23041953">Sensors, 2023</a>.</li>
+<li>Yang et al. Reproducibility of augmentation for industrial defect classification. <a href="https://doi.org/10.3390/technologies14110767">Technologies, 2026</a>.</li>
+<li>Selvaraju et al. Gradient-weighted class activation mapping. <a href="https://arxiv.org/abs/1610.02391">ICCV, 2017</a>.</li>
+<li>Hendrycks and Dietterich. Common-corruption benchmarks. <a href="https://arxiv.org/abs/1903.12261">ICLR, 2019</a>.</li>
+<li>Yun et al. CutMix regularization. <a href="https://openaccess.thecvf.com/content_ICCV_2019/html/Yun_CutMix_Regularization_Strategy_to_Train_Strong_Classifiers_With_Localizable_Features_ICCV_2019_paper.html">ICCV, 2019</a>.</li>
+</ol>
+</section>
+</div>
+</main>
+</div>
+</body>
+</html>

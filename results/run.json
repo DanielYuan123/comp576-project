@@ -1,0 +1,52 @@
+{
+  "epochs": 8,
+  "input_size": 128,
+  "seeds": [
+    11,
+    22,
+    33
+  ],
+  "architectures": [
+    "resnet18",
+    "mobilenet",
+    "lbp"
+  ],
+  "split_seed": 576,
+  "shifts": {
+    "clean": null,
+    "brightness_mild": [
+      "brightness",
+      0.75
+    ],
+    "brightness_severe": [
+      "brightness",
+      0.5
+    ],
+    "contrast_mild": [
+      "contrast",
+      0.7
+    ],
+    "contrast_severe": [
+      "contrast",
+      0.4
+    ],
+    "noise_mild": [
+      "noise",
+      0.06
+    ],
+    "noise_severe": [
+      "noise",
+      0.14
+    ],
+    "blur_mild": [
+      "blur",
+      1.5
+    ],
+    "blur_severe": [
+      "blur",
+      3.5
+    ]
+  },
+  "torch": "2.6.0+cu124",
+  "device": "NVIDIA GeForce RTX 4060 Laptop GPU"
+}
