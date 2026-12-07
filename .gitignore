@@ -9,5 +9,7 @@ __pycache__/
 !/results/summary.csv
 !/results/figures/
 /results-reproduced/
+/results-checkpoint-*/
 *.pth
+!/models/*.pth
 *.zip

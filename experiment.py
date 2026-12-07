@@ -133,15 +133,17 @@ def mix_batch(images, targets, policy, rng):
 def build_model(architecture, weights):
     if architecture == "resnet18":
         model = models.resnet18()
-        model.load_state_dict(torch.load(weights / "resnet18-f37072fd.pth", weights_only=True))
+        if weights is not None:
+            model.load_state_dict(torch.load(weights / "resnet18-f37072fd.pth", weights_only=True))
         model.fc = nn.Linear(model.fc.in_features, len(CLASSES))
         cam_layer = model.layer4
     else:
         model = models.mobilenet_v3_small()
-        model.load_state_dict(torch.load(weights / "mobilenet_v3_small-047dcff4.pth", weights_only=True))
+        if weights is not None:
+            model.load_state_dict(torch.load(weights / "mobilenet_v3_small-047dcff4.pth", weights_only=True))
         model.classifier[-1] = nn.Linear(model.classifier[-1].in_features, len(CLASSES))
         cam_layer = model.features[-1]
-    return model.cuda().to(memory_format=torch.channels_last), cam_layer
+    return model.to(memory_format=torch.channels_last), cam_layer
 
 
 def metrics(targets, predictions):
@@ -163,6 +165,7 @@ def train(architecture, policy, seed, weights, train_x, train_y, val_x, val_y, e
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     model, layer = build_model(architecture, weights)
+    model.cuda()
     optimizer = torch.optim.AdamW(model.parameters(), lr=.001, weight_decay=.01)
     scaler = torch.amp.GradScaler("cuda")
     best_key = (-1.0, float("-inf"))
@@ -249,11 +252,11 @@ def run(args):
         rng = np.random.default_rng(seed)
         nested = [rng.permutation(train_ids[labels[train_ids] == label])
                   for label in range(len(CLASSES))]
-        for budget in (20, 50, 100):
+        for budget in args.budgets:
             selected = np.concatenate([group[:round(len(group)*budget/100)] for group in nested])
             train_x, train_y = dataset_x[selected], dataset_y[selected]
             grid = [(arch, policy) for arch in args.architectures
-                    for policy in (("none",) if arch == "lbp" else POLICIES)]
+                    for policy in (("none",) if arch == "lbp" else args.policies)]
             for arch, policy in grid:
                 start = time.perf_counter()
                 if arch == "lbp":
@@ -272,6 +275,13 @@ def run(args):
                 torch.cuda.synchronize()
                 seconds = time.perf_counter() - start
                 identity = dict(architecture=arch, policy=policy, budget=budget, seed=seed)
+                if args.save_checkpoints and arch != "lbp":
+                    checkpoint_dir = args.out / "checkpoints"
+                    checkpoint_dir.mkdir(exist_ok=True)
+                    torch.save(dict(**identity, epoch=best_epoch, classes=list(CLASSES),
+                                    input_size=SIZE, validation_f1=float(val_f1),
+                                    state_dict={k: v.cpu() for k, v in model.state_dict().items()}),
+                               checkpoint_dir / f"{arch}-{policy}-{budget}-seed{seed}.pth")
                 per_condition = {}
                 for condition, batch in test.items():
                     logits = classical_test[condition] @ weights if arch == "lbp" else predict(model, batch)
@@ -304,6 +314,7 @@ def run(args):
     (args.out / "gradcam.json").write_text(json.dumps(cams), encoding="utf-8")
     (args.out / "run.json").write_text(json.dumps(dict(
         epochs=args.epochs, input_size=SIZE, seeds=args.seeds, architectures=args.architectures,
+        budgets=args.budgets, policies=args.policies,
         split_seed=576, shifts=SHIFTS, torch=torch.__version__,
         device=torch.cuda.get_device_name()), indent=2), encoding="utf-8")
 
@@ -316,4 +327,7 @@ if __name__ == "__main__":
     parser.add_argument("--epochs", type=int, default=8)
     parser.add_argument("--seeds", type=int, nargs="+", default=SEEDS)
     parser.add_argument("--architectures", choices=ARCHITECTURES, nargs="+", default=ARCHITECTURES)
+    parser.add_argument("--budgets", type=int, choices=(20, 50, 100), nargs="+", default=(20, 50, 100))
+    parser.add_argument("--policies", choices=POLICIES, nargs="+", default=POLICIES)
+    parser.add_argument("--save-checkpoints", action="store_true")
     run(parser.parse_args())
