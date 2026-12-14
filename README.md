@@ -3,6 +3,18 @@
 COMP/ELEC 576 · Rice University · Fall 2026  
 Zihan Yuan, Rui Zeng, Xinmeng Hui, and Magnus Xia
 
+## Final poster and report code: `neu-robustness/`
+
+The code and results behind the final poster and report ("Beyond 99% accuracy: leakage-free, label-limited and
+shift-robust steel surface defect classification") are in [`neu-robustness/`](neu-robustness/). That folder contains
+the near-duplicate audit, the leakage-free group split, training of all 61 models (7 augmentation policies x 3 label
+budgets, 5 pretrained architectures, 2 baselines), the 12-condition corruption benchmark, Grad-CAM, the per-run results
+in `runs/`, the aggregated numbers in `final_numbers.txt` and all figures. See [`neu-robustness/README.md`](neu-robustness/README.md)
+for the steps to reproduce them.
+
+The rest of this repository holds an earlier experiment (8-epoch protocol, MixUp/CutMix, MobileNetV3-Small),
+described below.
+
 ## Results and poster
 
 - [Results summary](results/summary.csv), [metrics by run and condition](results/metrics.csv), and [run metadata](results/run.json)

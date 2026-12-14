@@ -1,0 +1,61 @@
+== ResNet-18 group split: mean degraded F1 (mean, sd, n) and clean F1
+b100 none         degraded 0.615±0.030 n=3  clean 0.998  dark 0.849 contr 0.599 noise 0.567 blur 0.447
+b100 geo          degraded 0.664±0.030 n=3  clean 1.000  dark 0.882 contr 0.703 noise 0.531 blur 0.540
+b100 geo_photo    degraded 0.762±0.012 n=3  clean 0.999  dark 0.971 contr 0.853 noise 0.583 blur 0.643
+b100 geo_mixup    degraded 0.695±0.029 n=3  clean 0.995  dark 0.912 contr 0.754 noise 0.535 blur 0.579
+b100 geo_cutmix   degraded 0.660±0.045 n=3  clean 0.998  dark 0.934 contr 0.688 noise 0.516 blur 0.502
+b100 geo_randaug  degraded 0.797±0.038 n=3  clean 0.998  dark 0.926 contr 0.826 noise 0.692 blur 0.742
+b100 geo_augmix   degraded 0.789±0.009 n=3  clean 1.000  dark 0.882 contr 0.869 noise 0.678 blur 0.728
+b 50 none         degraded 0.586±0.026 n=2  clean 0.994  dark 0.868 contr 0.561 noise 0.535 blur 0.381
+b 50 geo          degraded 0.650±0.011 n=2  clean 0.996  dark 0.905 contr 0.679 noise 0.486 blur 0.531
+b 50 geo_photo    degraded 0.704±0.010 n=2  clean 0.996  dark 0.954 contr 0.815 noise 0.514 blur 0.533
+b 50 geo_mixup    degraded 0.637±0.035 n=2  clean 0.991  dark 0.842 contr 0.674 noise 0.533 blur 0.498
+b 50 geo_cutmix   degraded 0.657±0.023 n=2  clean 0.993  dark 0.925 contr 0.689 noise 0.539 blur 0.473
+b 50 geo_randaug  degraded 0.781±0.067 n=2  clean 0.994  dark 0.938 contr 0.816 noise 0.684 blur 0.686
+b 50 geo_augmix   degraded 0.751±0.014 n=2  clean 1.000  dark 0.908 contr 0.807 noise 0.616 blur 0.675
+b 20 none         degraded 0.571±0.045 n=2  clean 0.989  dark 0.863 contr 0.583 noise 0.470 blur 0.368
+b 20 geo          degraded 0.611±0.032 n=2  clean 0.985  dark 0.785 contr 0.671 noise 0.481 blur 0.509
+b 20 geo_photo    degraded 0.687±0.009 n=2  clean 0.996  dark 0.926 contr 0.789 noise 0.437 blur 0.597
+b 20 geo_mixup    degraded 0.610±0.028 n=2  clean 0.987  dark 0.829 contr 0.627 noise 0.523 blur 0.462
+b 20 geo_cutmix   degraded 0.595±0.056 n=2  clean 0.983  dark 0.796 contr 0.642 noise 0.378 blur 0.566
+b 20 geo_randaug  degraded 0.772±0.010 n=2  clean 0.993  dark 0.849 contr 0.801 noise 0.719 blur 0.719
+b 20 geo_augmix   degraded 0.714±0.006 n=2  clean 0.983  dark 0.712 contr 0.786 noise 0.645 blur 0.714
+min clean F1 over all pretrained group runs: 0.9436558256835618 n runs 57
+== random vs group (resnet18 geo seed0)
+random 100 clean 1.0 degraded 0.678
+group 100 clean 1.0 degraded 0.631
+random 20 clean 1.0 degraded 0.648
+group 20 clean 0.978 degraded 0.589
+== archs (geo, seed0)
+resnet18 100 clean 1.0 degraded 0.631 noise 0.527
+resnet18 20 clean 0.978 degraded 0.589 noise 0.54
+resnet50 100 clean 1.0 degraded 0.7 noise 0.596
+resnet50 20 clean 0.985 degraded 0.712 noise 0.635
+efficientnet_b0 100 clean 0.97 degraded 0.696 noise 0.557
+efficientnet_b0 20 clean 0.959 degraded 0.534 noise 0.305
+mobilenetv3_large 100 clean 0.985 degraded 0.548 noise 0.178
+mobilenetv3_large 20 clean 0.944 degraded 0.533 noise 0.165
+tinyvit_5m 100 clean 1.0 degraded 0.66 noise 0.661
+tinyvit_5m 20 clean 1.0 degraded 0.624 noise 0.483
+resnet18_scratch 100 clean 0.868 degraded 0.378 noise 0.223
+resnet18_scratch 20 clean 0.82 degraded 0.331 noise 0.257
+LBP group_b100 {'clean_acc': 0.959, 'clean_f1': 0.959, 'mean_corr_f1': 0.389, 'brightness_f1': 0.712, 'contrast_f1': 0.678, 'gauss_noise_f1': 0.119, 'gauss_blur_f1': 0.048}
+LBP group_b20 {'clean_acc': 0.948, 'clean_f1': 0.947, 'mean_corr_f1': 0.373, 'brightness_f1': 0.7, 'contrast_f1': 0.662, 'gauss_noise_f1': 0.084, 'gauss_blur_f1': 0.048}
+LBP group_b50 {'clean_acc': 0.93, 'clean_f1': 0.928, 'mean_corr_f1': 0.373, 'brightness_f1': 0.686, 'contrast_f1': 0.67, 'gauss_noise_f1': 0.089, 'gauss_blur_f1': 0.048}
+LBP random_b100 {'clean_acc': 0.989, 'clean_f1': 0.989, 'mean_corr_f1': 0.417, 'brightness_f1': 0.778, 'contrast_f1': 0.743, 'gauss_noise_f1': 0.099, 'gauss_blur_f1': 0.048}
+LBP random_b20 {'clean_acc': 0.963, 'clean_f1': 0.963, 'mean_corr_f1': 0.4, 'brightness_f1': 0.74, 'contrast_f1': 0.703, 'gauss_noise_f1': 0.108, 'gauss_blur_f1': 0.048}
+LBP random_b50 {'clean_acc': 0.981, 'clean_f1': 0.982, 'mean_corr_f1': 0.433, 'brightness_f1': 0.794, 'contrast_f1': 0.76, 'gauss_noise_f1': 0.132, 'gauss_blur_f1': 0.048}
+crazing recall blur3 geo [np.float64(0.0), np.float64(0.0), np.float64(0.0)]
+crazing recall blur3 geo_randaug [np.float64(0.0), np.float64(0.0), np.float64(0.0)]
+share geo gauss_blur@3.0 [0.    0.685 0.04  0.13  0.    0.146]
+share geo gauss_noise@0.12 [0.622 0.    0.215 0.115 0.    0.048]
+share geo_randaug gauss_blur@3.0 [0.    0.294 0.146 0.38  0.032 0.148]
+share geo_randaug gauss_noise@0.12 [0.432 0.043 0.14  0.31  0.014 0.062]
+total runs 61 train hours 6.8
+epoch s none 33.0
+epoch s geo 33.3
+epoch s geo_photo 33.6
+epoch s geo_mixup 33.5
+epoch s geo_cutmix 33.4
+epoch s geo_randaug 33.6
+epoch s geo_augmix 34.4
